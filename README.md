@@ -4,43 +4,65 @@ A local-first CSV ingestion and processing pipeline built with FastAPI, Azure Bl
 
 ## Architecture
 
-![Data pipeline architecture](./architecture.svg)
+```mermaid
+flowchart LR
+    User["Users and Swagger UI"]
+    API["FastAPI<br/>JWT + RBAC"]
 
-1. A user with the `UPLOADER` role uploads a CSV to the raw Blob Storage container.
-2. A `DATA_ENGINEER` triggers ingestion, copying the source file unchanged to the Bronze Blob container and loading Bronze row documents into Cosmos DB.
-3. The engineer runs the Silver transformation. It cleans and standardizes the Bronze CSV, stores the Silver CSV in Blob Storage, and loads typed Silver documents into Cosmos DB.
-4. The engineer runs the Gold transformation. It aggregates by date and product, stores the Gold CSV in Blob Storage, and loads typed Gold documents into Cosmos DB.
-5. Analysts read Silver and Gold through the paginated API. The `/data/{layer}` API reads from Blob Storage; Cosmos DB is the processed-data sink.
+    subgraph Ingestion["Ingestion"]
+        Raw["Raw Blob Container<br/>Uploaded CSV files"]
+        BronzeWorker["Bronze Worker<br/>Ingestion and normalization"]
+        BronzeBlob["Bronze Blob Container<br/>Bronze CSV"]
+    end
+
+    subgraph Transformation["Feature and Forecast Pipeline"]
+        SilverWorker["Silver Worker<br/>Cleaning and daily features"]
+        SilverBlob["Silver Blob Container<br/>Silver CSV"]
+        Training["Chronological Split + PCA<br/>XGBoost Training"]
+        GoldWorker["Gold Worker<br/>Metrics and forecasts"]
+        GoldBlob["Gold Blob Container<br/>Gold CSV"]
+        Models["Model Artifacts Blob<br/>Versioned models + active_model.json"]
+    end
+
+    subgraph Storage["Cosmos DB"]
+        BronzeCosmos["Bronze Container"]
+        SilverCosmos["Silver Container"]
+        GoldCosmos["Gold Container"]
+    end
+
+    subgraph Monitoring["Monitoring"]
+        Prometheus["Prometheus"]
+        Grafana["Grafana"]
+    end
+
+    User -->|"CSV upload and API calls"| API
+    API --> Raw
+    Raw --> BronzeWorker
+    BronzeWorker --> BronzeBlob
+    BronzeWorker --> BronzeCosmos
+
+    BronzeBlob --> SilverWorker
+    SilverWorker --> SilverBlob
+    SilverWorker --> SilverCosmos
+    SilverBlob --> Training
+    BronzeBlob -. "Bronze context" .-> Training
+    Training --> GoldWorker
+    GoldWorker --> GoldBlob
+    GoldWorker --> GoldCosmos
+    GoldWorker --> Models
+    Models --> API
+
+    API --> Prometheus
+    Prometheus --> Grafana
+```
+
+1. A user with the `UPLOADER` role uploads CSV source files to the raw Blob Storage container.
+2. A `DATA_ENGINEER` triggers ingestion. The Bronze worker copies and normalizes the source data, writes Bronze CSV files to Blob Storage, and loads Bronze documents into Cosmos DB.
+3. The Silver worker cleans the Bronze data, creates daily store-family features and causal labels, writes Silver CSV files to Blob Storage, and loads Silver documents into Cosmos DB.
+4. The chronological split, PCA comparison, and XGBoost training produce versioned models and forecast artifacts. Gold metrics, forecasts, and insights are written to Blob Storage and Cosmos DB.
+5. Analysts read Silver and Gold through the paginated API. The API serves the active model and forecast results through FastAPI; Prometheus and Grafana provide runtime and worker monitoring.
 
 The API provisions the configured Cosmos DB and layer containers at startup. The CLI stage scripts also provision the required Cosmos container when they run.
-
-### Pipeline flow
-
-The complete pipeline combines file upload, medallion transformations, monitoring, and the forecast-serving layer.
-
-#### 1. Upload and monitoring
-
-Users upload training, store, oil, holiday, and transaction CSVs through FastAPI. Each upload creates a run ID and writes the raw file to Azure Blob Storage. Prometheus scrapes API and worker metrics every 15 seconds, while Grafana displays container CPU and memory and Grafana layer usage panels.
-
-![Pipeline upload and monitoring overview](./assets/pipeline-overview.png)
-
-#### 2. Bronze ingestion
-
-The Bronze worker reads and normalizes the source tables, performs cleaning, validation, exploratory data analysis, and correlation screening, and produces cleaned rows in the Bronze Blob container. It also writes curated documents to Cosmos DB and creates the Bronze completion report.
-
-![Bronze ingestion pipeline](./assets/pipeline-bronze.png)
-
-#### 3. Silver transformation
-
-The Silver worker reads the Bronze data and context, creates daily store-family features and causal labels, and writes the Silver Blob and Cosmos DB layers. The chronological split, tuning, PCA comparison, and XGBoost training stage use these features to train candidate forecast models.
-
-![Silver feature and model training pipeline](./assets/pipeline-silver.png)
-
-#### 4. Gold forecasting
-
-The final stage stores Gold metrics, forecasts, and insights in Cosmos DB and the Gold layer. Versioned model and forecast artifacts are written to a model-artifacts Blob container. The updated active model is reflected in `active_model.json`, which is then exposed through the FastAPI forecasting API and static dashboard.
-
-![Gold forecasting and serving pipeline](./assets/pipeline-gold.png)
 
 ## Project contents
 
