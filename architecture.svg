@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title description">
+  <title id="title">MLOps data pipeline architecture</title>
+  <desc id="description">Clients use a FastAPI backend protected by JWT and RBAC. CSV data moves through raw, Bronze, Silver, and Gold Blob containers, and each medallion layer is loaded into a corresponding Cosmos DB container.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#326b9a"/>
+    </marker>
+    <marker id="arrow-dashed" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#18865b"/>
+    </marker>
+    <style>
+      .title { font: 700 27px "Segoe UI", Arial, sans-serif; fill: #17324d; }
+      .section { font: 700 16px "Segoe UI", Arial, sans-serif; fill: #36536f; letter-spacing: .5px; }
+      .box-title { font: 700 17px "Segoe UI", Arial, sans-serif; fill: #17324d; }
+      .box-copy { font: 14px "Segoe UI", Arial, sans-serif; fill: #48627b; }
+      .small { font: 12px "Segoe UI", Arial, sans-serif; fill: #54708a; }
+      .arrow-label { font: 12px "Segoe UI", Arial, sans-serif; fill: #36536f; }
+      .card { fill: #ffffff; stroke: #b7c9d9; stroke-width: 1.5; rx: 12; }
+      .blue-card { fill: #eaf4fc; stroke: #70a9d8; stroke-width: 1.5; rx: 12; }
+      .green-card { fill: #eaf7f0; stroke: #78b99a; stroke-width: 1.5; rx: 12; }
+      .flow { fill: none; stroke: #326b9a; stroke-width: 2.5; marker-end: url(#arrow); }
+      .load { fill: none; stroke: #18865b; stroke-width: 2.2; stroke-dasharray: 7 6; marker-end: url(#arrow-dashed); }
+    </style>
+  </defs>
+
+  <rect width="1200" height="700" fill="#f5f8fb"/>
+  <text x="40" y="46" class="title">MLOps Data Ingestion &amp; Medallion Pipeline</text>
+
+  <text x="40" y="88" class="section">CLIENTS &amp; API SECURITY</text>
+  <rect x="40" y="105" width="220" height="105" class="card"/>
+  <text x="62" y="139" class="box-title">Clients / Swagger UI</text>
+  <text x="62" y="166" class="box-copy">Upload · read · process</text>
+  <text x="62" y="189" class="small">Bearer access token</text>
+
+  <rect x="360" y="95" width="420" height="125" class="blue-card"/>
+  <text x="385" y="130" class="box-title">FastAPI backend</text>
+  <text x="385" y="158" class="box-copy">JWT authentication · four-role RBAC</text>
+  <text x="385" y="185" class="small">Upload API · layer reads · ingestion &amp; transforms</text>
+
+  <rect x="900" y="105" width="250" height="105" class="card"/>
+  <text x="925" y="139" class="box-title">SQLite user store</text>
+  <text x="925" y="166" class="box-copy">Argon2 password hashes</text>
+  <text x="925" y="189" class="small">Users · roles · active status</text>
+
+  <path d="M260 157 H350" class="flow"/>
+  <path d="M780 157 H890" class="flow"/>
+
+  <text x="40" y="268" class="section">AZURE BLOB STORAGE · MEDALLION LAYERS</text>
+  <rect x="40" y="288" width="245" height="118" class="blue-card"/>
+  <text x="65" y="323" class="box-title">Raw container</text>
+  <text x="65" y="351" class="box-copy">CSV as uploaded</text>
+  <text x="65" y="378" class="small">POST /upload</text>
+
+  <rect x="345" y="288" width="245" height="118" class="blue-card"/>
+  <text x="370" y="323" class="box-title">Bronze container</text>
+  <text x="370" y="351" class="box-copy">Raw copy · unchanged</text>
+  <text x="370" y="378" class="small">Ingestion trigger</text>
+
+  <rect x="650" y="288" width="245" height="118" class="blue-card"/>
+  <text x="675" y="323" class="box-title">Silver container</text>
+  <text x="675" y="351" class="box-copy">Clean · validate · standardize</text>
+  <text x="675" y="378" class="small">Dedupe · type fixes · imputation</text>
+
+  <rect x="955" y="288" width="205" height="118" class="blue-card"/>
+  <text x="980" y="323" class="box-title">Gold container</text>
+  <text x="980" y="351" class="box-copy">Date/product aggregates</text>
+  <text x="980" y="378" class="small">Business / ML ready</text>
+
+  <path d="M260 210 C260 245 162 250 162 278" class="flow"/>
+  <path d="M285 347 H335" class="flow"/>
+  <path d="M590 347 H640" class="flow"/>
+  <path d="M895 347 H945" class="flow"/>
+  <text x="286" y="332" class="arrow-label">trigger</text>
+  <text x="594" y="332" class="arrow-label">transform</text>
+  <text x="899" y="332" class="arrow-label">aggregate</text>
+
+  <text x="40" y="468" class="section">AZURE COSMOS DB · SQL API</text>
+  <rect x="40" y="488" width="1120" height="165" fill="#f0faf5" stroke="#78b99a" stroke-width="1.5" rx="14"/>
+  <text x="65" y="520" class="box-title">Database: configured by COSMOS_DATABASE · partition key: /source_blob</text>
+
+  <rect x="345" y="548" width="245" height="78" class="green-card"/>
+  <text x="370" y="580" class="box-title">Bronze container</text>
+  <text x="370" y="605" class="small">Raw row documents</text>
+
+  <rect x="650" y="548" width="245" height="78" class="green-card"/>
+  <text x="675" y="580" class="box-title">Silver container</text>
+  <text x="675" y="605" class="small">Typed cleaned rows</text>
+
+  <rect x="955" y="548" width="205" height="78" class="green-card"/>
+  <text x="980" y="580" class="box-title">Gold container</text>
+  <text x="980" y="605" class="small">Typed aggregates</text>
+
+  <path d="M467 406 V538" class="load"/>
+  <path d="M772 406 V538" class="load"/>
+  <path d="M1057 406 V538" class="load"/>
+  <text x="480" y="455" class="arrow-label">load documents</text>
+  <text x="785" y="455" class="arrow-label">load documents</text>
+  <text x="1070" y="455" class="arrow-label">load documents</text>
+</svg>
